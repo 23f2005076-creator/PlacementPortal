@@ -31,6 +31,10 @@ const StudentDashboard = {
     },
     methods: {
         async loadProfile() {
+            if (!localStorage.getItem('token') || !localStorage.getItem('user')) {
+                this.profileMsg = 'You must be logged in to edit your profile.';
+                return;
+            }
             try {
                 const res = await api.get('/profile');
                 const u = res.data;
@@ -42,11 +46,35 @@ const StudentDashboard = {
             } catch (e) {}
         },
         async updateProfile() {
+            if (!localStorage.getItem('token') || !localStorage.getItem('user')) {
+                this.profileMsg = 'You must be logged in to edit your profile.';
+                return;
+            }
             this.profileMsg = '';
             try {
-                await api.put('/profile', this.profileForm);
+                const res = await api.put('/profile', this.profileForm);
                 this.profileMsg = 'Profile updated successfully!';
                 this.loadProfile();
+
+                // Update displayed name in navbar and stored user info
+                const updatedUser = res.data.user || res.data;
+                if (updatedUser) {
+                    // Update parent app's user object if available
+                    if (this.$parent && this.$parent.user) {
+                        this.$parent.user.name = updatedUser.name;
+                    }
+                    // Update localStorage user
+                    const storedUserStr = localStorage.getItem('user');
+                    if (storedUserStr) {
+                        const storedUser = JSON.parse(storedUserStr);
+                        storedUser.name = updatedUser.name;
+                        localStorage.setItem('user', JSON.stringify(storedUser));
+                    }
+                    // Update dashboard student object so template reacts immediately
+                    if (this.dashboard && this.dashboard.student) {
+                        this.dashboard.student.name = updatedUser.name;
+                    }
+                }
             } catch (e) {
                 this.profileMsg = e.response?.data?.error || 'Update failed';
             }
@@ -70,6 +98,10 @@ const StudentDashboard = {
             }
         },
         async loadDashboard() {
+            if (!localStorage.getItem('token') || !localStorage.getItem('user')) {
+                alert('You must be logged in to view the dashboard.');
+                return;
+            }
             this.loading = true;
             try {
                 const response = await api.get('/student/dashboard');
@@ -157,7 +189,7 @@ const StudentDashboard = {
                 <div class="container-fluid">
                     <span class="navbar-brand">Student Dashboard</span>
                     <div>
-                        <span class="text-white me-3">{{ dashboard.student?.name || $parent.user.name }}</span>
+                        <span class="text-white me-3">{{ $parent.user.name || dashboard.student?.name }}</span>
                         <button class="btn btn-light btn-sm" @click="$emit('logout')">Logout</button>
                     </div>
                 </div>

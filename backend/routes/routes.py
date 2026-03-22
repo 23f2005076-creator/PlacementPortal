@@ -109,7 +109,7 @@ def login():
         return jsonify({'error': 'Company registration pending approval'}), 403
     
     # Create access token
-    access_token = create_access_token(identity=user.id, additional_claims={'role': user.role})
+    access_token = create_access_token(identity=str(user.id), additional_claims={'role': user.role})
     
     return jsonify({
         'access_token': access_token,
@@ -173,6 +173,7 @@ def update_profile():
     try:
         db.session.commit()
         clear_pattern(f'user:{user_id}*')
+        clear_pattern(f'dashboard:student:{user_id}')
         return jsonify({'message': 'Profile updated', 'user': user.to_dict()}), 200
     except Exception as e:
         db.session.rollback()
@@ -559,19 +560,16 @@ def get_student_applications(current_user):
 @api_bp.route('/student/applications/export', methods=['POST'])
 @student_required
 def export_applications(current_user):
-    """Trigger CSV export of applications (async via Celery, sync fallback when Redis unavailable)"""
-    from flask import current_app
-    try:
-        celery_app = current_app.celery
-        task = celery_app.send_task('export_applications_csv', args=[current_user.id])
-        return jsonify({'task_id': task.id, 'message': 'Export started. You will be notified when complete.'}), 202
-    except Exception:
-        # Sync fallback when Celery/Redis unavailable
-        from jobs import _run_export_sync
-        csv_content = _run_export_sync(current_user.id)
-        if csv_content:
-            return jsonify({'status': 'completed', 'csv': csv_content}), 200
-        return jsonify({'error': 'Export failed'}), 500
+    """Export applications as CSV synchronously (fast for typical data sizes)."""
+    # For typical usage the number of applications per student is small,
+    # so generating the CSV in the request is faster and simpler than
+    # queueing a background job and polling for completion.
+    from jobs import _run_export_sync
+
+    csv_content = _run_export_sync(current_user.id)
+    if csv_content:
+        return jsonify({'status': 'completed', 'csv': csv_content}), 200
+    return jsonify({'error': 'Export failed'}), 500
 
 @api_bp.route('/student/applications/export/<task_id>', methods=['GET'])
 @student_required

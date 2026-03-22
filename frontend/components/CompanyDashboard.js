@@ -25,6 +25,10 @@ const CompanyDashboard = {
     },
     methods: {
         async loadDashboard() {
+            if (!localStorage.getItem('token') || !localStorage.getItem('user')) {
+                alert('You must be logged in to view the dashboard.');
+                return;
+            }
             this.loading = true;
             try {
                 const response = await api.get('/company/dashboard');

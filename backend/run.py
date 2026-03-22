@@ -14,7 +14,9 @@ REQUIRED_PACKAGES = [
 def check_dependencies():
     """Check and install missing dependencies"""
     import os
-    os.chdir(os.path.dirname(os.path.abspath(__file__)))
+    # Ensure we're in the backend directory
+    backend_dir = os.path.dirname(os.path.abspath(__file__))
+    os.chdir(backend_dir)
     missing = []
     for pkg in REQUIRED_PACKAGES:
         try:
@@ -23,11 +25,14 @@ def check_dependencies():
             missing.append(pkg.replace('_', '-'))
     if missing:
         print("Missing packages:", ", ".join(missing))
-        print("Installing from requirements.txt...")
+        # requirements.txt is located at the project root (one level up)
+        project_root = os.path.dirname(backend_dir)
+        requirements_path = os.path.join(project_root, 'requirements.txt')
+        print(f"Installing from {requirements_path}...")
         try:
-            subprocess.check_call([sys.executable, '-m', 'pip', 'install', '-r', 'requirements.txt'])
+            subprocess.check_call([sys.executable, '-m', 'pip', 'install', '-r', requirements_path])
         except subprocess.CalledProcessError:
-            print("Install failed. Run manually: pip install -r requirements.txt")
+            print("Install failed. Run manually: pip install -r requirements.txt from the project root directory")
             sys.exit(1)
 
 def main():

@@ -19,6 +19,10 @@ const AdminDashboard = {
     },
     methods: {
         async loadDashboard() {
+            if (!localStorage.getItem('token') || !localStorage.getItem('user')) {
+                alert('You must be logged in to view the dashboard.');
+                return;
+            }
             this.loading = true;
             try {
                 const [statsRes, companiesRes, drivesRes, appsRes, studentsRes] = await Promise.all([
@@ -28,7 +32,6 @@ const AdminDashboard = {
                     api.get('/admin/applications'),
                     api.get('/admin/students')
                 ]);
-                
                 this.stats = statsRes.data;
                 this.companies = companiesRes.data;
                 this.drives = drivesRes.data;
